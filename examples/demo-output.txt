@@ -1,0 +1,90 @@
+FirmSeal secure-boot demo (host flash simulator)
+================================================
+flash  : slot A @ 0x00000, slot B @ 0x04000, 16384 bytes each
+verify : HMAC-SHA256, streamed in 256-byte chunks, constant-time tag compare
+key    : fixed DEMO key (public; for reproducible output only)
+
+[1] Valid image boots
+    why   : normal case: both slots genuine, the newest one must run
+    setup : slot A <- v2, 4600-byte payload, signed with device key
+    setup : slot B <- v1, 4300-byte payload, signed with device key
+    setup : anti-rollback minimum = 1
+    | anti-rollback counter: minimum allowed version = 1
+    | slot A: header OK, version 2, payload 4600 bytes
+    | slot B: header OK, version 1, payload 4300 bytes
+    | slot A: verifying HMAC-SHA256 over 32 header + 4600 payload bytes, 256-byte chunks
+    | slot A: tag OK - image is authentic
+    | decision: BOOT_SLOT_A (version 2)
+    | anti-rollback: minimum version raised 1 -> 2
+    result: BOOT_SLOT_A (v2), minimum 1 -> 2  [20 flash reads, largest 256 bytes]
+    expect: BOOT_SLOT_A, minimum 2  ->  AS EXPECTED
+
+[2] One byte of slot A tampered
+    why   : a modified update (malware patch, bit rot) must not run
+    setup : slot A <- v2, 4600-byte payload, signed with device key
+    setup : slot B <- v1, 4300-byte payload, signed with device key
+    attack: slot A byte at offset 0x0512 changed 0xb4 -> 0xee
+    setup : anti-rollback minimum = 1
+    | anti-rollback counter: minimum allowed version = 1
+    | slot A: header OK, version 2, payload 4600 bytes
+    | slot B: header OK, version 1, payload 4300 bytes
+    | slot A: verifying HMAC-SHA256 over 32 header + 4600 payload bytes, 256-byte chunks
+    | slot A: REJECTED at authentication: FS_ERR_AUTH_FAILED (HMAC tag mismatch: tampered image or wrong key)
+    | falling back to slot B
+    | slot B: verifying HMAC-SHA256 over 32 header + 4300 payload bytes, 256-byte chunks
+    | slot B: tag OK - image is authentic
+    | decision: BOOT_SLOT_B (version 1)
+    | anti-rollback: minimum version unchanged at 1
+    result: BOOT_SLOT_B (v1), minimum 1 -> 1  [37 flash reads, largest 256 bytes]
+    expect: BOOT_SLOT_B, minimum 1  ->  AS EXPECTED
+
+[3] Rollback: old but correctly signed image
+    why   : v2 has a known vulnerability; the device already ran v3
+    setup : slot A <- v2, 4600-byte payload, signed with device key (old, vulnerable)
+    setup : slot B <- v3, 4900-byte payload, signed with device key
+    attack: slot B (v3) corrupted to force a fall back to v2
+    setup : anti-rollback minimum = 3
+    | anti-rollback counter: minimum allowed version = 3
+    | slot A: header OK, version 2, payload 4600 bytes
+    | slot A: REJECTED: version 2 < minimum 3: FS_ERR_ROLLBACK
+    | slot B: header OK, version 3, payload 4900 bytes
+    | slot B: verifying HMAC-SHA256 over 32 header + 4900 payload bytes, 256-byte chunks
+    | slot B: REJECTED at authentication: FS_ERR_AUTH_FAILED (HMAC tag mismatch: tampered image or wrong key)
+    | no valid image in either slot -> RECOVERY
+    result: RECOVERY, minimum 3 -> 3
+    expect: RECOVERY, minimum 3  ->  AS EXPECTED
+
+[4] Image signed with the wrong key
+    why   : attacker signs their own firmware and claims version 9
+    setup : slot A <- v9, 6700-byte payload, signed with ATTACKER key
+    setup : slot B <- v3, 4900-byte payload, signed with device key
+    setup : anti-rollback minimum = 3
+    | anti-rollback counter: minimum allowed version = 3
+    | slot A: header OK, version 9, payload 6700 bytes
+    | slot B: header OK, version 3, payload 4900 bytes
+    | slot A: verifying HMAC-SHA256 over 32 header + 6700 payload bytes, 256-byte chunks
+    | slot A: REJECTED at authentication: FS_ERR_AUTH_FAILED (HMAC tag mismatch: tampered image or wrong key)
+    | falling back to slot B
+    | slot B: verifying HMAC-SHA256 over 32 header + 4900 payload bytes, 256-byte chunks
+    | slot B: tag OK - image is authentic
+    | decision: BOOT_SLOT_B (version 3)
+    | anti-rollback: minimum version unchanged at 3
+    result: BOOT_SLOT_B (v3), minimum 3 -> 3  [49 flash reads, largest 256 bytes]
+    expect: BOOT_SLOT_B, minimum 3  ->  AS EXPECTED
+
+[5] Both slots bad
+    why   : power lost during an update, and no backup image present
+    setup : slot A <- v4, 5200-byte payload, signed with device key
+    fault : slot A write interrupted after 2000 of 5264 bytes
+    setup : slot B <- erased (0xFF)
+    setup : anti-rollback minimum = 2
+    | anti-rollback counter: minimum allowed version = 2
+    | slot A: header OK, version 4, payload 5200 bytes
+    | slot B: REJECTED at header check: FS_ERR_BAD_MAGIC (no FirmSeal image here: bad magic or erased flash)
+    | slot A: verifying HMAC-SHA256 over 32 header + 5200 payload bytes, 256-byte chunks
+    | slot A: REJECTED at authentication: FS_ERR_AUTH_FAILED (HMAC tag mismatch: tampered image or wrong key)
+    | no valid image in either slot -> RECOVERY
+    result: RECOVERY, minimum 2 -> 2
+    expect: RECOVERY, minimum 2  ->  AS EXPECTED
+
+Summary: 5/5 scenarios behaved as expected.
