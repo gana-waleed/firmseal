@@ -1,5 +1,7 @@
 # FirmSeal
 
+[![CI](https://github.com/gana-waleed/firmseal/actions/workflows/ci.yml/badge.svg)](https://github.com/gana-waleed/firmseal/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/license-MIT-063a78) [![Portfolio](https://img.shields.io/badge/portfolio-gana--waleed.vercel.app-0c4486)](https://gana-waleed.vercel.app) [![More projects](https://img.shields.io/badge/more%20projects-%40gana--waleed-04305f)](https://github.com/gana-waleed)
+
 **Secure boot and firmware-update verification for microcontrollers, written from scratch in portable C99. Images carry an HMAC-SHA256 tag, the device keeps an A/B slot pair with automatic fallback, and an anti-rollback counter blocks downgrades. No malloc, no dependencies.**
 
 This is the embedded / firmware-security part of my portfolio, *cybersecurity + embedded systems: securing systems from the transistor to the browser*. It is purely defensive.
@@ -114,7 +116,8 @@ The tag sits at the end of the header, so "header without tag" is just its first
 Requirements: a C99 compiler (`gcc` by default), `make`, and a POSIX shell with the usual Unix tools (`dd`, `head`, `cmp`, used by the CLI tests). No libraries.
 
 ```sh
-cd projects/firmseal
+git clone https://github.com/gana-waleed/firmseal
+cd firmseal
 make            # builds build/firmseal, build/fs_demo, build/fs_tests
 make test       # unit tests + CLI tests
 make asan       # same, built with -fsanitize=address,undefined

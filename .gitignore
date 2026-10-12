@@ -1,2 +1,10 @@
+# build output
 build/
-*.key
+*.o
+*.a
+
+# editors and OS
+.vscode/
+.idea/
+.DS_Store
+node_modules/
