@@ -10,6 +10,10 @@ This is the embedded / firmware-security part of my portfolio, *cybersecurity + 
 
 ---
 
+<!-- demo:start -->
+<p align="center"><img src="docs/demo.svg" width="100%" alt="FirmSeal demo: One tampered byte: the bootloader refuses it and falls back. Animated replay of the real console output in examples/demo-output.txt."></p>
+<!-- demo:end -->
+
 ## Why secure boot matters
 
 A microcontroller runs whatever code sits in its flash. Without a check at boot:
@@ -265,7 +269,7 @@ firmseal/
 
 ## Author
 
-**Gana Waleed**, Computer Engineering student, Egyptian Chinese University (class of 2027).
+**Gana Waleed**, Software Engineering student, Egyptian Chinese University (class of 2027).
 
 ## License
 
